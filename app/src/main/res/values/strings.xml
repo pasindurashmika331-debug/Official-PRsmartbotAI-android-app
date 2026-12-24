@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">PR Smartbot AI</string>
+    <string name="tab_chat">Chat</string>
+    <string name="tab_tools">Tools</string>
+    <string name="tab_history">History</string>
+    <string name="tab_settings">Settings</string>
+    <string name="new_chat">New Chat</string>
+    <string name="chat_placeholder">Ask anything in English or Sinhala…</string>
+    <string name="ai_disclaimer">AI responses may contain inaccuracies. Please verify important information.</string>
+    <string name="privacy_policy_title">Privacy Policy</string>
+    <string name="terms_title">Terms of Use</string>
+    <string name="safety_title">AI Safety &amp; Content Notice</string>
+    <string name="about_title">About PR Smartbot AI</string>
+    <string name="clear_history_title">Clear all chat history?</string>
+    <string name="clear_history_body">This permanently removes every saved conversation stored on this device. This action cannot be undone.</string>
+    <string name="report_ai_title">Report AI Response</string>
+    <string name="report_ai_body">Help keep PR Smartbot AI safe. Flag inaccurate, offensive, or unsafe generated content.</string>
+    <string name="creator_credit">PR Smartbot AI Created By Pasindu Rashmika</string>
+    <string name="feedback_email">support@smartbot-ai.app</string>
+</resources>

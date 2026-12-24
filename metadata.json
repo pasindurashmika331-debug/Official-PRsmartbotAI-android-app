@@ -1,0 +1,6 @@
+{
+  "name": "PR Smartbot AI",
+  "description": "PR Smartbot AI — Native Android AI assistant with streaming chat, photo analysis, smart tools, voice input, and local history. Created By Pasindu Rashmika.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
