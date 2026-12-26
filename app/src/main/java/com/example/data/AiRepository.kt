@@ -76,19 +76,66 @@ class AiRepository {
         },
     )
 
+    private fun isAppCheckFailure(e: Exception): Boolean {
+        val message = e.message.orEmpty().lowercase()
+        return "app check" in message || "appcheck" in message
+    }
+
     private fun isTransientAiFailure(e: Exception): Boolean {
         if (e is RequestTimeoutException || e is QuotaExceededException) {
             return true
         }
         if (e is ServerException) {
             val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+            if (isAppCheckFailure(e) || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
                 return false
             }
             return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
                 TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
         }
         return false
+    }
+
+    private suspend fun <T> runWithAppCheckRetry(
+        model: GenerativeModel,
+        timeoutMs: Long,
+        onRetry: (() -> Unit)?,
+        block: suspend (GenerativeModel) -> T,
+    ): T {
+        try {
+            return withTimeout(timeoutMs) { block(model) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isAppCheckFailure(e)) {
+                throw e
+            }
+            Log.w(TAG, "App Check token rejected; forcing single token refresh and retry.", e)
+            val refreshResult = withTimeout(12_000L) {
+                refreshAppCheckToken(forceRefresh = true)
+            }
+            refreshResult.onFailure { cause ->
+                val detail = cause.localizedMessage ?: cause.javaClass.simpleName
+                throw IllegalStateException(
+                    "App Check verification failed: $detail. Check internet connection, date/time settings, and Google Play Services.",
+                    cause,
+                )
+            }
+            onRetry?.invoke()
+            return try {
+                withTimeout(timeoutMs) { block(model) }
+            } catch (retryError: CancellationException) {
+                throw retryError
+            } catch (retryError: Exception) {
+                if (isAppCheckFailure(retryError)) {
+                    throw IllegalStateException(
+                        "App Check token was refreshed but rejected by the server (${retryError.localizedMessage ?: "HTTP 403"}).",
+                        retryError,
+                    )
+                }
+                throw retryError
+            }
+        }
     }
 
     private suspend fun <T> runWithFallback(
@@ -98,7 +145,7 @@ class AiRepository {
         block: suspend (GenerativeModel) -> T,
     ): T {
         try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+            return runWithAppCheckRetry(primary, PRIMARY_TIMEOUT_MS, onRetryWithFallback, block)
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
             Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
@@ -111,7 +158,7 @@ class AiRepository {
             Log.w(TAG, "Primary model hit transient error; falling back", e)
         }
         onRetryWithFallback?.invoke()
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+        return runWithAppCheckRetry(fallback, FALLBACK_TIMEOUT_MS, onRetryWithFallback, block)
     }
 
     suspend fun streamChatReply(
